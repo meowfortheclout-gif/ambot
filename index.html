@@ -232,11 +232,51 @@ const message = document.getElementById("message");
 const responsesContainer = document.querySelector(".responses");
 const responsesList = document.getElementById("responses");
 
-function addResponse(text){
+// Load responses from database
+function loadResponses(){
+    fetch('api.php?action=get_responses')
+        .then(response => response.json())
+        .then(data => {
+            responsesList.innerHTML = "";
+            if(Array.isArray(data)) {
+                data.forEach(response => {
+                    addResponseToDOM(response);
+                });
+                responsesContainer.style.display = data.length > 0 ? "block" : "none";
+            }
+        })
+        .catch(error => console.error('Error loading responses:', error));
+}
+
+function addResponseToDOM(response){
     const item = document.createElement("li");
-    item.innerHTML = text;
+    const status = response.response_type === 'tara' ? '🥳' : '😅';
+    const details = response.response_type === 'tara' 
+        ? `${response.date_selected} • ${response.time_selected} • ${response.location}`
+        : 'Maybe next time';
+    item.innerHTML = `${status} <b>${response.name}</b> • ${details}`;
     responsesList.appendChild(item);
-    responsesContainer.style.display = "block";
+}
+
+function addResponse(name, type, date, time, location){
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('response_type', type);
+    if(date) formData.append('date', date);
+    if(time) formData.append('time', time);
+    if(location) formData.append('location', location);
+    
+    fetch('api.php?action=submit_response', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if(data.success) {
+            loadResponses();
+        }
+    })
+    .catch(error => console.error('Error saving response:', error));
 }
 
 // TARA BUTTON
@@ -263,7 +303,7 @@ passBtn.onclick = function(){
     message.style.display = "block";
     message.innerHTML = "😅 Maybe next time!";
 
-    addResponse("😅 Pass — maybe next time");
+    addResponse("Anonymous", "pass", null, null, null);
 
 };
 
@@ -291,9 +331,12 @@ function submitForm(){
     "📍 "+location+"<br><br>" +
     "🍻 See you there!";
 
-    addResponse("🥳 <b>"+name+"</b> • "+date+" • "+time+" • "+location);
+    addResponse(name, "tara", date, time, location);
 
 }
+
+// Load responses on page load
+window.addEventListener('DOMContentLoaded', loadResponses);
 
 </script>
 
